@@ -114,6 +114,13 @@ event_csv/run194210_evt76181003/
   `pandas.read_csv(path, comment='#')`.
 - Every file except `fed.csv` ends in `x_cm, y_cm, z_cm`: the channel's position in global CMS coordinates, in cm.
 - All values are raw codes as stored, before calibration.
+- Times are in ns relative to the triggered collision, so 0 is the collision.
+  - Files with time samples have a `timeN_ns` column for each `adcN`: (N − N₀) × 25 ns, or × 50 ns for CSC strips.
+    N₀ is the sample where pulses from the collision peak: 5 for ECAL, 1 for the preshower, 4 for CSC strips, and
+    `soi` for HCAL. These were measured in the 2012 and 2024 data.
+  - CSC wires and comparators have `times_ns` beside `timebins_on`: (bin − 8) × 25 and (bin − 7) × 25 ns.
+  - RPC has `time_ns` = bx × 25 ns.
+  - DT's `time_ns` is counted from the start of the readout window instead; in-time hits sit at about 300–700 ns.
 
 How 2012 differs from Run 3:
 
@@ -130,17 +137,17 @@ How 2012 differs from Run 3:
 |---|---|---|
 | `pixel.csv` | part (BPix/FPix), layer (BPix layer 1–3, FPix disk 1–2), detid, row, col, adc | adc: 8-bit, 0–255. One number per pixel. |
 | `strip.csv` | part (TIB/TID/TOB/TEC), layer, stereo (0/1), detid, strip, adc | adc: 0–253 is linear; 254 means 254–1022; 255 means saturated. |
-| `ecal_barrel.csv` | ieta, iphi, adc0–adc9, gain0–gain9 | 10 samples, 25 ns apart, 12-bit ADC. The gain is written as the factor 12, 6 or 1. |
-| `ecal_endcap.csv` | zside, ix, iy, adc0–adc9, gain0–gain9 | Same as the barrel. |
-| `ecal_preshower.csv` | zside, plane, six, siy, strip, adc0–adc2 | 3 samples. Pedestal-subtracted, so values can be negative. |
-| `hcal_hbhe.csv` | part (HB/HE), ieta, iphi, depth, soi, adc0–adc9 | soi is the index of the sample from the triggered crossing. 7-bit QIE8 codes. |
-| `hcal_hf.csv` | ieta, iphi, depth (1–2), soi, adc0–adc5 | 7-bit QIE8 codes. |
-| `hcal_ho.csv` | ieta, iphi, depth (4), soi, adc0–adc9 | 7-bit QIE8 codes. |
-| `dt.csv` | wheel, station, sector, superlayer, layer, wire, hit, tdc_counts, time_ns | No amplitude. time_ns = tdc_counts × 25/32 ns. |
-| `csc_strips.csv` | zside, station, ring, chamber, layer, strip, adc0–adc7 | 8 samples, 50 ns apart, 12-bit. |
-| `csc_wires.csv` | zside, station, ring, chamber, layer, wiregroup, timebins_on | The 25 ns bins (0–15) that fired, space-separated. |
-| `csc_comparators.csv` | zside, station, ring, chamber, layer, strip, half, timebins_on | Which half-strip a muon crossed, and when. |
-| `rpc.csv` | region, ring, station, sector, layer, subsector, roll, strip, bx | Hit or not, plus the bunch crossing. |
+| `ecal_barrel.csv` | ieta, iphi, adc0–adc9, gain0–gain9, time0_ns–time9_ns | 10 samples, 25 ns apart, 12-bit ADC. The gain is written as the factor 12, 6 or 1. The collision peaks at adc5. |
+| `ecal_endcap.csv` | zside, ix, iy, adc0–adc9, gain0–gain9, time0_ns–time9_ns | Same as the barrel. |
+| `ecal_preshower.csv` | zside, plane, six, siy, strip, adc0–adc2, time0_ns–time2_ns | 3 samples. Pedestal-subtracted, so values can be negative. The collision peaks at adc1. |
+| `hcal_hbhe.csv` | part (HB/HE), ieta, iphi, depth, soi, adc0–adc9, time0_ns–time9_ns | soi is the index of the sample from the triggered crossing. 7-bit QIE8 codes. |
+| `hcal_hf.csv` | ieta, iphi, depth (1–2), soi, adc0–adc5, time0_ns–time5_ns | 7-bit QIE8 codes. |
+| `hcal_ho.csv` | ieta, iphi, depth (4), soi, adc0–adc9, time0_ns–time9_ns | 7-bit QIE8 codes. |
+| `dt.csv` | wheel, station, sector, superlayer, layer, wire, hit, tdc_counts, time_ns | No amplitude. time_ns = tdc_counts × 25/32 ns from the start of the readout window; in-time hits sit at about 300–700 ns. |
+| `csc_strips.csv` | zside, station, ring, chamber, layer, strip, adc0–adc7, time0_ns–time7_ns | 8 samples, 50 ns apart, 12-bit. The collision peaks at adc4. |
+| `csc_wires.csv` | zside, station, ring, chamber, layer, wiregroup, timebins_on, times_ns | The 25 ns bins (0–15) that fired, space-separated; in time from bin 8. |
+| `csc_comparators.csv` | zside, station, ring, chamber, layer, strip, half, timebins_on, times_ns | Which half-strip a muon crossed, and when; in time from bin 7. |
+| `rpc.csv` | region, ring, station, sector, layer, subsector, roll, strip, bx, time_ns | Hit or not, plus the bunch crossing. |
 | `fed.csv` | fed_id, subsystem, bytes | The size of each FED's raw data block. |
 
 The number of samples in each file comes from the data, and the comment lines at the top of each file say what every
