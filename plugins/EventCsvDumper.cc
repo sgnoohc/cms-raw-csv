@@ -1,5 +1,6 @@
 // The unpacked readout of CMS events as CSV files, one per subsystem: each row is one channel that was read out, with
-// its address, its raw values (every time sample) and the global position of the channel in cm. Plus the raw bytes
+// its address, its raw values (every time sample, with its time relative to the triggered collision) and the global
+// position of the channel in cm. Plus the raw bytes
 // of every FED. For each file, extent/<same name> gives the outline of every channel, row by row: the four corners of
 // its sensitive area. Also inventory/: every readout element of the detector, read out or not. Runs after RawToDigi;
 // writes every event it sees, each into its own directory <dir>/run<run>_evt<event>/.
@@ -117,6 +118,15 @@ namespace {
     for (int i = 0; i < n; ++i) s += std::string(name) + std::to_string(i) + ',';
     return s;
   }
+  // time0_ns, time1_ns, ...: the time of each sample relative to the triggered collision
+  std::string tcols(int n) {
+    std::string s;
+    for (int i = 0; i < n; ++i) s += "time" + std::to_string(i) + "_ns,";
+    return s;
+  }
+  // where signals from the triggered collision land: the sample (or 25 ns time bin) where large pulses peak, the same in
+  // the 2012 and 2024 CMS Open Data. HCAL names it per channel (soi)
+  constexpr int kEcalColl = 5, kEsColl = 1, kCscStripColl = 4, kCscWireColl = 8, kCscCompColl = 7;
   // a plain CSV with '#' lines on top, for the channel inventory
   struct Inv {
     std::ofstream o;
@@ -238,9 +248,10 @@ public:
       const std::string sr = "One row per crystal read out. Selective readout keeps whole regions around energy deposits so many rows are pedestal only.";
       const std::string adc = "adc0-adc9: 10 time samples 25 ns apart; 12-bit ADC (0-4095). The pedestal is about 200 at gain 12; an in-time pulse peaks near sample 5";
       const std::string gn = "gain0-gain9: gain of each sample: 12 (normal) or 6 or 1 (large signals). The amplitude is roughly (adc - pedestal) x 12/gain; the pedestal differs per gain";
-      Csv b(dir, "ecal_barrel.csv", "ieta,iphi," + cols("adc", 10) + cols("gain", 10) + "x_cm,y_cm,z_cm",
+      const std::string tm = "time0_ns-time9_ns: time of each sample relative to the triggered collision, (k - 5) x 25 ns. Its pulse peaks at adc5 (time5_ns = 0); the other samples hold the pulse's rise and fall and other bunch crossings";
+      Csv b(dir, "ecal_barrel.csv", "ieta,iphi," + cols("adc", 10) + cols("gain", 10) + tcols(10) + "x_cm,y_cm,z_cm",
             {evt, "ECAL barrel (lead tungstate crystals). " + sr, "ieta: crystal index in eta (-85 to -1 and 1 to 85)",
-             "iphi: crystal index in phi (1-360)", adc, gn, pos("centre of the crystal's front face")},
+             "iphi: crystal index in phi (1-360)", adc, gn, tm, pos("centre of the crystal's front face")},
             "Crystal: " + facing);
       const auto& eb = e.get(ebT_);
       for (size_t i = 0; i < eb.size(); ++i) {
@@ -249,13 +260,14 @@ public:
         b << id.ieta() << id.iphi();
         for (int k = 0; k < df.size(); ++k) b << df.sample(k).adc();
         for (int k = 0; k < df.size(); ++k) b << gain[df.sample(k).gainId()];
+        for (int k = 0; k < df.size(); ++k) b << (k - kEcalColl) * 25;
         GlobalPoint g;
         Box ol;
         b.xyz(calo(id, g, ol), ol);
       }
-      Csv n(dir, "ecal_endcap.csv", "zside,ix,iy," + cols("adc", 10) + cols("gain", 10) + "x_cm,y_cm,z_cm",
+      Csv n(dir, "ecal_endcap.csv", "zside,ix,iy," + cols("adc", 10) + cols("gain", 10) + tcols(10) + "x_cm,y_cm,z_cm",
             {evt, "ECAL endcaps (lead tungstate crystals). " + sr, "zside: -1/+1 = endcap at negative/positive z",
-             "ix iy: crystal position on the endcap's x-y grid (1-100 each)", adc, gn, pos("centre of the crystal's front face")},
+             "ix iy: crystal position on the endcap's x-y grid (1-100 each)", adc, gn, tm, pos("centre of the crystal's front face")},
             "Crystal: " + facing);
       const auto& ee = e.get(eeT_);
       for (size_t i = 0; i < ee.size(); ++i) {
@@ -264,17 +276,19 @@ public:
         n << id.zside() << id.ix() << id.iy();
         for (int k = 0; k < df.size(); ++k) n << df.sample(k).adc();
         for (int k = 0; k < df.size(); ++k) n << gain[df.sample(k).gainId()];
+        for (int k = 0; k < df.size(); ++k) n << (k - kEcalColl) * 25;
         GlobalPoint g;
         Box ol;
         n.xyz(calo(id, g, ol), ol);
       }
-      Csv p(dir, "ecal_preshower.csv", "zside,plane,six,siy,strip," + cols("adc", 3) + "x_cm,y_cm,z_cm",
+      Csv p(dir, "ecal_preshower.csv", "zside,plane,six,siy,strip," + cols("adc", 3) + tcols(3) + "x_cm,y_cm,z_cm",
             {evt, "ECAL preshower (silicon strip sensors in front of the ECAL endcaps). One row per strip read out (zero-suppressed).",
              "zside: -1/+1 = negative/positive z",
              "plane: 1 = front plane; 2 = rear plane (its strips are perpendicular to those of plane 1)",
              "six siy: sensor position on the x-y grid (1-40 each)",
              "strip: strip number in the sensor (1-32)",
              "adc0-adc2: 3 time samples 25 ns apart. Pedestal-subtracted so values can be negative",
+             "time0_ns-time2_ns: time of each sample relative to the triggered collision, (k - 1) x 25 ns. Its pulse peaks at adc1",
              pos("centre of the strip")},
             "Strip: the 1.9 mm x 6.1 cm silicon strip; " + facing);
       const auto& esd = e.get(esT_);
@@ -283,6 +297,7 @@ public:
         const ESDetId id(df.id());
         p << id.zside() << id.plane() << id.six() << id.siy() << id.strip();
         for (int k = 0; k < df.size(); ++k) p << df.sample(k).adc();
+        for (int k = 0; k < df.size(); ++k) p << (k - kEsColl) * 25;
         GlobalPoint g;
         Box ol;
         p.xyz(calo(id, g, ol), ol);
@@ -290,7 +305,7 @@ public:
     }
     {  // HCAL: QIE codes per time sample; soi = index of the sample of the triggered crossing
       const std::string soi = "soi: index of the sample from the triggered bunch crossing (sample of interest; counted from 0)";
-      Csv b(dir, "hcal_hbhe.csv", "part,ieta,iphi,depth,soi," + cols("adc", 8) + cols("tdc", 8) + "x_cm,y_cm,z_cm",
+      Csv b(dir, "hcal_hbhe.csv", "part,ieta,iphi,depth,soi," + cols("adc", 8) + cols("tdc", 8) + tcols(8) + "x_cm,y_cm,z_cm",
             {evt, "HCAL barrel (HB) and endcap (HE): brass and plastic scintillator read by SiPMs. One row per channel read out (zero-suppressed). Calibration and monitoring channels are left out.",
              "part: HB = barrel; HE = endcap",
              "ieta: tower index in eta (HB |ieta| 1-16; HE |ieta| 16-29)",
@@ -299,6 +314,7 @@ public:
              soi,
              "adc0-adc7: 8 time samples 25 ns apart. 8-bit nonlinear QIE11 code; converting it to charge needs the lookup table from the conditions database",
              "tdc0-tdc7: arrival time in each sample. HE: 6-bit in 0.5 ns steps (0-49 valid; 62/63 = no valid time). HB: 2-bit code (3 = no valid time)",
+             "time0_ns-time7_ns: time of each sample relative to the triggered collision, (k - soi) x 25 ns. The collision's signal is in the soi sample and usually spills into the next",
              pos("front face of the cell")},
             "Cell: " + facing);
       const auto& hbhe = e.get(hbheT_);
@@ -309,11 +325,12 @@ public:
         b << (id.subdet() == HcalBarrel ? "HB" : "HE") << id.ieta() << id.iphi() << id.depth() << q.presamples();
         for (int k = 0; k < q.samples(); ++k) b << q[k].adc();
         for (int k = 0; k < q.samples(); ++k) b << q[k].tdc();
+        for (int k = 0; k < q.samples(); ++k) b << (k - q.presamples()) * 25;
         GlobalPoint g;
         Box ol;
         b.xyz(calo(id, g, ol), ol);
       }
-      Csv h(dir, "hcal_hf.csv", "ieta,iphi,depth,soi," + cols("adc", 3) + cols("tdc_rise", 3) + cols("tdc_fall", 3) + "x_cm,y_cm,z_cm",
+      Csv h(dir, "hcal_hf.csv", "ieta,iphi,depth,soi," + cols("adc", 3) + cols("tdc_rise", 3) + cols("tdc_fall", 3) + tcols(3) + "x_cm,y_cm,z_cm",
             {evt, "HCAL forward (HF): steel with quartz fibres read by PMTs. Every channel is read out in every event (no zero suppression). Calibration channels are left out.",
              "ieta: tower index in eta (|ieta| 29-41)",
              "iphi: tower index in phi (odd numbers 1-71; every 4th from 3 for |ieta| 40-41)",
@@ -322,6 +339,7 @@ public:
              "adc0-adc2: 3 time samples 25 ns apart. 8-bit nonlinear QIE10 code",
              "tdc_rise0-tdc_rise2: rising-edge time in each sample; 6-bit in 0.5 ns steps (0-49 valid; 62/63 = no valid time)",
              "tdc_fall0-tdc_fall2: falling-edge time code in each sample (5-bit)",
+             "time0_ns-time2_ns: time of each sample relative to the triggered collision, (k - soi) x 25 ns",
              pos("front face of the cell")},
             "Cell: " + facing);
       const auto& hf = e.get(hfT_);
@@ -333,22 +351,25 @@ public:
         for (int k = 0; k < q.samples(); ++k) h << q[k].adc();
         for (int k = 0; k < q.samples(); ++k) h << q[k].le_tdc();
         for (int k = 0; k < q.samples(); ++k) h << q[k].te_tdc();
+        for (int k = 0; k < q.samples(); ++k) h << (k - q.presamples()) * 25;
         GlobalPoint g;
         Box ol;
         h.xyz(calo(id, g, ol), ol);
       }
-      Csv o(dir, "hcal_ho.csv", "ieta,iphi,depth,soi," + cols("adc", 10) + "x_cm,y_cm,z_cm",
+      Csv o(dir, "hcal_ho.csv", "ieta,iphi,depth,soi," + cols("adc", 10) + tcols(10) + "x_cm,y_cm,z_cm",
             {evt, "HCAL outer (HO): scintillator outside the solenoid read by SiPMs. One row per channel read out (zero-suppressed).",
              "ieta: tower index in eta (-15 to -1 and 1 to 15)",
              "iphi: tower index in phi (1-72)",
              "depth: always 4 (HO is a single layer)",
              soi,
              "adc0-adc9: 10 time samples 25 ns apart; 7-bit nonlinear QIE8 code (0-127)",
+             "time0_ns-time9_ns: time of each sample relative to the triggered collision, (k - soi) x 25 ns",
              pos("front face of the cell")},
             "Tile: " + facing);
       for (const auto& df : e.get(hoT_)) {
         o << df.id().ieta() << df.id().iphi() << df.id().depth() << df.presamples();
         for (int k = 0; k < df.size(); ++k) o << df.sample(k).adc();
+        for (int k = 0; k < df.size(); ++k) o << (k - df.presamples()) * 25;
         GlobalPoint g;
         Box ol;
         o.xyz(calo(df.id(), g, ol), ol);
@@ -391,6 +412,11 @@ public:
         for (int b : v) s += (s.empty() ? "" : " ") + std::to_string(b);
         return s;
       };
+      const auto times = [](const std::vector<int>& v, int k0) {  // the same bins as times relative to the triggered collision
+        std::string s;
+        for (int b : v) s += (s.empty() ? "" : " ") + std::to_string((b - k0) * 25);
+        return s;
+      };
       const std::string csc = "Cathode strip chambers (CSC; muon endcaps): ";
       const std::vector<std::string> cscId = {
           "zside: +1/-1 = endcap at positive/negative z", "station: 1-4 = ME1-ME4",
@@ -402,11 +428,12 @@ public:
         v.insert(v.end(), rest.begin(), rest.end());
         return v;
       };
-      Csv s(dir, "csc_strips.csv", "zside,station,ring,chamber,layer,strip," + cols("adc", 8) + "x_cm,y_cm,z_cm",
+      Csv s(dir, "csc_strips.csv", "zside,station,ring,chamber,layer,strip," + cols("adc", 8) + tcols(8) + "x_cm,y_cm,z_cm",
             cscNotes("cathode strips. Whole front-end boards are read out around a hit so many rows are pedestal only. "
                      "ME1/1 is split here: ring 1 = ME1/1b and ring 4 = ME1/1a (its high-eta end).",
                      {"strip: strip number in the layer (1-80; ME1/1b 1-64; ME1/1a 1-48)",
                       "adc0-adc7: 8 time samples 50 ns apart; 12-bit ADC. The pedestal is about 500-1000 and differs per strip",
+                      "time0_ns-time7_ns: time of each sample relative to the triggered collision, (k - 4) x 50 ns. Its pulse peaks at adc4",
                       pos("centre of the strip")}),
             "Strip: the cathode strip over its whole length and one strip wide.");
       const auto& cs = e.get(cscsT_);
@@ -416,15 +443,17 @@ public:
         for (auto x = (*r).second.first; x != (*r).second.second; ++x) {
           s << (id.endcap() == 1 ? 1 : -1) << id.station() << id.ring() << id.chamber() << id.layer() << x->getStrip();
           for (int a : x->getADCCounts()) s << a;
+          for (size_t k = 0; k < x->getADCCounts().size(); ++k) s << (int(k) - kCscStripColl) * 50;
           // the middle of the strip; CSCLayer::centerOfStrip is on the layer centre line, off the strips of ME1/1a and ME1/1b
           const GlobalPoint g = l ? l->toGlobal(l->geometry()->topology()->localPosition(MeasurementPoint(x->getStrip() - 0.5, 0))) : GlobalPoint();
           s.xyz(l ? &g : nullptr, l ? strips(*l, *l->geometry()->topology(), x->getStrip() - 1, x->getStrip()) : Box());
         }
       }
-      Csv w(dir, "csc_wires.csv", "zside,station,ring,chamber,layer,wiregroup,timebins_on,x_cm,y_cm,z_cm",
+      Csv w(dir, "csc_wires.csv", "zside,station,ring,chamber,layer,wiregroup,timebins_on,times_ns,x_cm,y_cm,z_cm",
             cscNotes("anode wire groups. One row per wire group that fired.",
                      {"wiregroup: wire group number in the layer",
                       "timebins_on: the 25 ns time bins (0-15) in which the wire group fired; space-separated",
+                      "times_ns: the same bins as times relative to the triggered collision, (bin - 8) x 25 ns; in-time wire groups fire from bin 8",
                       pos("centre of the wire group")}),
             "Wire group: the band of wires read out together, as long as its middle wire.");
       const auto& cw = e.get(cscwT_);
@@ -432,7 +461,7 @@ public:
         const CSCDetId& id = (*r).first;
         const CSCLayer* l = cscg.layer(id);
         for (auto x = (*r).second.first; x != (*r).second.second; ++x) {
-          w << (id.endcap() == 1 ? 1 : -1) << id.station() << id.ring() << id.chamber() << id.layer() << x->getWireGroup() << bins(x->getTimeBinsOn());
+          w << (id.endcap() == 1 ? 1 : -1) << id.station() << id.ring() << id.chamber() << id.layer() << x->getWireGroup() << bins(x->getTimeBinsOn()) << times(x->getTimeBinsOn(), kCscWireColl);
           const GlobalPoint g = l ? l->centerOfWireGroup(x->getWireGroup()) : GlobalPoint();
           Box ol;
           if (l) {
@@ -446,18 +475,19 @@ public:
           w.xyz(l ? &g : nullptr, ol);
         }
       }
-      Csv c(dir, "csc_comparators.csv", "zside,station,ring,chamber,layer,strip,half,timebins_on,x_cm,y_cm,z_cm",
+      Csv c(dir, "csc_comparators.csv", "zside,station,ring,chamber,layer,strip,half,timebins_on,times_ns,x_cm,y_cm,z_cm",
             cscNotes("comparator hits. The strip comparators find which half-strip a muon crossed; they feed the trigger.",
                      {"strip: strip number in the layer. ME1/1 (ring 1) counts 1-112: 1-64 are ME1/1b strips and 65-112 are ME1/1a strips 1-48",
                       "half: 0 = left half of the strip; 1 = right half",
                       "timebins_on: the 25 ns time bins (0-15) in which the comparator fired; space-separated",
+                      "times_ns: the same bins as times relative to the triggered collision, (bin - 7) x 25 ns; in-time comparators fire from bin 7",
                       pos("centre of the strip")}),
             "Half-strip: the half of the strip the comparator picked, over the whole strip length.");
       const auto& cc = e.get(csccT_);
       for (auto r = cc.begin(); r != cc.end(); ++r) {
         const CSCDetId& id = (*r).first;
         for (auto x = (*r).second.first; x != (*r).second.second; ++x) {
-          c << (id.endcap() == 1 ? 1 : -1) << id.station() << id.ring() << id.chamber() << id.layer() << x->getStrip() << x->getComparator() << bins(x->getTimeBinsOn());
+          c << (id.endcap() == 1 ? 1 : -1) << id.station() << id.ring() << id.chamber() << id.layer() << x->getStrip() << x->getComparator() << bins(x->getTimeBinsOn()) << times(x->getTimeBinsOn(), kCscCompColl);
           // in data, ME1/1a comparators come in ring 1 as strips 65-112: they are strips 1-48 of the ring-4 (ME1/1a) layer
           const bool me1a = id.station() == 1 && id.ring() == 1 && x->getStrip() > 64;
           const CSCLayer* l = cscg.layer(me1a ? CSCDetId(id.endcap(), 1, 4, id.chamber(), id.layer()) : id);
@@ -469,7 +499,8 @@ public:
       }
       const auto& rpcg = es.getData(rpcGT_);
       const std::string bx = "bx: bunch crossing of the hit relative to the triggered one (0)";
-      Csv p(dir, "rpc.csv", "region,ring,station,sector,layer,subsector,roll,strip,bx,x_cm,y_cm,z_cm",
+      const std::string tbx = "time_ns: bx x 25, the time of the hit's bunch crossing relative to the triggered collision";
+      Csv p(dir, "rpc.csv", "region,ring,station,sector,layer,subsector,roll,strip,bx,time_ns,x_cm,y_cm,z_cm",
             {evt, "Resistive plate chambers (RPC; muon barrel and endcaps). One row per strip hit. Hit or no hit; no amplitude.",
              "region: 0 = barrel; -1/+1 = endcap at negative/positive z",
              "ring: the wheel in the barrel (-2 to +2); the ring in the endcap (2-3)",
@@ -479,7 +510,7 @@ public:
              "subsector: chamber within the sector (1-6 in the endcap at 10 deg each)",
              "roll: eta partition of the chamber (1-3)",
              "strip: strip number in the roll",
-             bx,
+             bx, tbx,
              pos("centre of the strip")},
             "Strip: the strip over its whole length and one strip wide.");
       const auto& rpc = e.get(rpcT_);
@@ -487,13 +518,13 @@ public:
         const RPCDetId& id = (*r).first;
         const RPCRoll* roll = rpcg.roll(id);
         for (auto x = (*r).second.first; x != (*r).second.second; ++x) {
-          p << id.region() << id.ring() << id.station() << id.sector() << id.layer() << id.subsector() << id.roll() << x->strip() << x->bx();
+          p << id.region() << id.ring() << id.station() << id.sector() << id.layer() << id.subsector() << id.roll() << x->strip() << x->bx() << x->bx() * 25;
           const GlobalPoint g = roll ? roll->toGlobal(roll->centreOfStrip(x->strip())) : GlobalPoint();
           p.xyz(roll ? &g : nullptr, roll ? strips(*roll, roll->specificTopology(), x->strip() - 1, x->strip()) : Box());
         }
       }
       const auto& gemg = es.getData(gemGT_);
-      Csv m(dir, "gem.csv", "region,station,ring,chamber,layer,roll,strip,bx,x_cm,y_cm,z_cm",
+      Csv m(dir, "gem.csv", "region,station,ring,chamber,layer,roll,strip,bx,time_ns,x_cm,y_cm,z_cm",
             {evt, "Gas electron multipliers (GEM; muon endcaps: GE1/1 and GE2/1). One row per strip hit. Hit or no hit; no amplitude.",
              "region: -1/+1 = endcap at negative/positive z",
              "station: 1 = GE1/1; 2 = GE2/1",
@@ -502,7 +533,7 @@ public:
              "layer: 1-2 (each station is a pair of chambers)",
              "roll: eta partition of the chamber (1-8 in GE1/1)",
              "strip: strip number in the partition (0-383)",
-             bx,
+             bx, tbx,
              pos("centre of the strip")},
             "Strip: the strip over its whole length and one strip wide.");
       const auto& gem = e.get(gemT_);
@@ -510,7 +541,7 @@ public:
         const GEMDetId& id = (*r).first;
         const GEMEtaPartition* ep = gemg.etaPartition(id);
         for (auto x = (*r).second.first; x != (*r).second.second; ++x) {
-          m << id.region() << id.station() << id.ring() << id.chamber() << id.layer() << id.roll() << x->strip() << x->bx();
+          m << id.region() << id.station() << id.ring() << id.chamber() << id.layer() << id.roll() << x->strip() << x->bx() << x->bx() * 25;
           const GlobalPoint g = ep ? ep->toGlobal(ep->centreOfStrip(x->strip())) : GlobalPoint();
           m.xyz(ep ? &g : nullptr, ep ? strips(*ep, ep->specificTopology(), x->strip(), x->strip() + 1) : Box());
         }

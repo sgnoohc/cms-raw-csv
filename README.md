@@ -104,6 +104,13 @@ event_csv/run383631_evt994851190/
   - ECAL and the CSC strips are read out in blocks around activity, so many of their rows hold only pedestal.
   - HF is read out in full every event.
 - All values are raw codes as stored, before calibration.
+- Times are in ns relative to the triggered collision, so 0 is the collision.
+  - Files with time samples have a `timeN_ns` column for each `adcN`: (N − N₀) × 25 ns, or × 50 ns for CSC strips.
+    N₀ is the sample where pulses from the collision peak: 5 for ECAL, 1 for the preshower, 4 for CSC strips, and
+    `soi` for HCAL. These were measured in the 2012 and 2024 data.
+  - CSC wires and comparators have `times_ns` beside `timebins_on`: (bin − 8) × 25 and (bin − 7) × 25 ns.
+  - RPC and GEM have `time_ns` = bx × 25 ns.
+  - DT's `time_ns` is counted from the start of the readout window instead; in-time hits sit at about 300–700 ns.
 - Every file except `fed.csv` ends in `x_cm, y_cm, z_cm`: the channel's position in global CMS coordinates, in cm.
   x points toward the centre of the LHC, y up, and z along the beam.
   - Pixel, strip, CSC, RPC and GEM: the centre of the pixel, strip or wire group.
@@ -125,18 +132,18 @@ event_csv/run383631_evt994851190/
 |---|---|---|
 | `pixel.csv` | part (BPix/FPix), layer (BPix layer 1–4, FPix disk 1–3), detid, row, col, adc | adc: 8-bit, 0–255. One number per pixel; no time samples. |
 | `strip.csv` | part (TIB/TID/TOB/TEC), layer, stereo (0/1), detid, strip, adc | adc: 0–253 is linear; 254 means 254–1022; 255 means saturated. One number per strip. |
-| `ecal_barrel.csv` | ieta, iphi, adc0–adc9, gain0–gain9 | 10 samples, 25 ns apart, 12-bit ADC (0–4095). The gain is written as the factor 12, 6 or 1. The pedestal is about 200 counts at gain 12; an in-time pulse peaks near sample 5. |
-| `ecal_endcap.csv` | zside, ix, iy, adc0–adc9, gain0–gain9 | Same as the barrel. |
-| `ecal_preshower.csv` | zside, plane, six, siy, strip, adc0–adc2 | 3 samples. Pedestal-subtracted, so values can be negative. |
-| `hcal_hbhe.csv` | part (HB/HE), ieta, iphi, depth (1–7), soi, adc0–adc7, tdc0–tdc7 | 8 samples, 25 ns apart. soi is the index of the sample from the triggered crossing. adc is an 8-bit nonlinear QIE11 code; turning it into charge needs a lookup table from the conditions database. HE tdc: 6-bit in 0.5 ns steps, 0–49 valid, 62/63 mean no valid time. HB tdc: a 2-bit code, where 3 means none. |
-| `hcal_hf.csv` | ieta, iphi, depth (1–4), soi, adc0–adc2, tdc_rise0–2, tdc_fall0–2 | 3 samples. adc is an 8-bit QIE10 code. tdc_rise: 6-bit, 0.5 ns steps, 62/63 mean no valid time. tdc_fall: 5-bit. |
-| `hcal_ho.csv` | ieta, iphi, depth (4), soi, adc0–adc9 | 10 samples. 7-bit QIE8 code, 0–127. |
-| `dt.csv` | wheel, station, sector, superlayer, layer, wire, hit, tdc_counts, time_ns | No amplitude. time_ns = tdc_counts × 25/32 ns, still including the trigger latency. A wire can have several hits, indexed by `hit`. |
-| `csc_strips.csv` | zside (±1), station, ring, chamber, layer, strip, adc0–adc7 | 8 samples, 50 ns apart, 12-bit. The pedestal is about 500–1000 and differs per strip. ME1/1 is split: ring 1 = ME1/1b and ring 4 = ME1/1a. |
-| `csc_wires.csv` | zside, station, ring, chamber, layer, wiregroup, timebins_on | timebins_on lists the 25 ns bins (0–15) that fired, space-separated. |
-| `csc_comparators.csv` | zside, station, ring, chamber, layer, strip, half (0/1 = left/right half-strip), timebins_on | Binary hit plus the time bins that fired; used by the trigger. ME1/1 comparators are all in ring 1: strips 65–112 are ME1/1a strips 1–48, and their positions are on ME1/1a. |
-| `rpc.csv` | region (0 = barrel, ±1 = endcap), ring (wheel in the barrel), station, sector, layer, subsector, roll, strip, bx | Hit or not, plus the bunch crossing relative to the triggered one. |
-| `gem.csv` | region (±1), station, ring, chamber, layer, roll (eta partition), strip, bx | Hit or not, plus the bunch crossing. |
+| `ecal_barrel.csv` | ieta, iphi, adc0–adc9, gain0–gain9, time0_ns–time9_ns | 10 samples, 25 ns apart, 12-bit ADC (0–4095). The gain is written as the factor 12, 6 or 1. The pedestal is about 200 counts at gain 12; a pulse from the collision peaks at adc5 (time5_ns = 0). |
+| `ecal_endcap.csv` | zside, ix, iy, adc0–adc9, gain0–gain9, time0_ns–time9_ns | Same as the barrel. |
+| `ecal_preshower.csv` | zside, plane, six, siy, strip, adc0–adc2, time0_ns–time2_ns | 3 samples. Pedestal-subtracted, so values can be negative. The collision peaks at adc1. |
+| `hcal_hbhe.csv` | part (HB/HE), ieta, iphi, depth (1–7), soi, adc0–adc7, tdc0–tdc7, time0_ns–time7_ns | 8 samples, 25 ns apart. soi is the index of the sample from the triggered crossing. adc is an 8-bit nonlinear QIE11 code; turning it into charge needs a lookup table from the conditions database. HE tdc: 6-bit in 0.5 ns steps, 0–49 valid, 62/63 mean no valid time. HB tdc: a 2-bit code, where 3 means none. |
+| `hcal_hf.csv` | ieta, iphi, depth (1–4), soi, adc0–adc2, tdc_rise0–2, tdc_fall0–2, time0_ns–time2_ns | 3 samples. adc is an 8-bit QIE10 code. tdc_rise: 6-bit, 0.5 ns steps, 62/63 mean no valid time. tdc_fall: 5-bit. |
+| `hcal_ho.csv` | ieta, iphi, depth (4), soi, adc0–adc9, time0_ns–time9_ns | 10 samples. 7-bit QIE8 code, 0–127. |
+| `dt.csv` | wheel, station, sector, superlayer, layer, wire, hit, tdc_counts, time_ns | No amplitude. time_ns = tdc_counts × 25/32 ns from the start of the readout window; in-time hits sit at about 300–700 ns. A wire can have several hits, indexed by `hit`. |
+| `csc_strips.csv` | zside (±1), station, ring, chamber, layer, strip, adc0–adc7, time0_ns–time7_ns | 8 samples, 50 ns apart, 12-bit. The collision peaks at adc4. The pedestal is about 500–1000 and differs per strip. ME1/1 is split: ring 1 = ME1/1b and ring 4 = ME1/1a. |
+| `csc_wires.csv` | zside, station, ring, chamber, layer, wiregroup, timebins_on, times_ns | timebins_on lists the 25 ns bins (0–15) that fired, space-separated; in-time wire groups fire from bin 8. |
+| `csc_comparators.csv` | zside, station, ring, chamber, layer, strip, half (0/1 = left/right half-strip), timebins_on, times_ns | Binary hit plus the time bins that fired (in time from bin 7); used by the trigger. ME1/1 comparators are all in ring 1: strips 65–112 are ME1/1a strips 1–48, and their positions are on ME1/1a. |
+| `rpc.csv` | region (0 = barrel, ±1 = endcap), ring (wheel in the barrel), station, sector, layer, subsector, roll, strip, bx, time_ns | Hit or not, plus the bunch crossing relative to the triggered one. |
+| `gem.csv` | region (±1), station, ring, chamber, layer, roll (eta partition), strip, bx, time_ns | Hit or not, plus the bunch crossing. |
 | `fed.csv` | fed_id, subsystem, bytes | The size of each FED's raw data block, header and trailer included. FEDs missing from `FEDNumbering.h` are labelled `other`. |
 
 The comment lines at the top of each file repeat these descriptions in more detail.
