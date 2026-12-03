@@ -6,6 +6,8 @@
 <use name="DataFormats/FEDRawData"/>
 <use name="DataFormats/SiPixelDigi"/>
 <use name="DataFormats/SiStripDigi"/>
+<use name="DataFormats/SiPixelDetId"/>
+<use name="DataFormats/SiStripDetId"/>
 <use name="DataFormats/EcalDigi"/>
 <use name="DataFormats/EcalDetId"/>
 <use name="DataFormats/HcalDigi"/>
@@ -13,10 +15,9 @@
 <use name="DataFormats/DTDigi"/>
 <use name="DataFormats/CSCDigi"/>
 <use name="DataFormats/RPCDigi"/>
-<use name="DataFormats/GEMDigi"/>
 <use name="DataFormats/MuonDetId"/>
-<use name="DataFormats/TrackerCommon"/>
 <use name="DataFormats/GeometrySurface"/>
+<use name="DataFormats/GeometryVector"/>
 <use name="Geometry/TrackerGeometryBuilder"/>
 <use name="Geometry/CommonDetUnit"/>
 <use name="Geometry/CommonTopologies"/>
@@ -24,6 +25,8 @@
 <use name="Geometry/DTGeometry"/>
 <use name="Geometry/CSCGeometry"/>
 <use name="Geometry/RPCGeometry"/>
-<use name="Geometry/GEMGeometry"/>
 <use name="Geometry/Records"/>
+<use name="boost"/>
+<use name="boost_filesystem"/>
+<flags CXXFLAGS="-Wno-error=unused-variable"/>  <!-- CLHEP's PhysicalConstants.h, through the calo geometry -->
 <flags EDM_PLUGIN="1"/>
