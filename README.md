@@ -8,7 +8,11 @@ The input is the RAW data tier. The standard CMSSW `RawToDigi` sequence unpacks 
 `EventCsvDumper` (`plugins/EventCsvDumper.cc`) writes the files.
 
 [`csv_map.html`](https://sgnoohc.github.io/cms-raw-csv/csv_map.html) shows in 3D which file covers which part of the
-detector.
+detector, for 2024 or 2012.
+
+For 2012 data (Run 1, as released by CMS Open Data), use the
+[`run1` branch](https://github.com/sgnoohc/cms-raw-csv/tree/run1): the same dumper for CMSSW_5_3_32, with its own
+instructions.
 
 ## Run it from scratch
 

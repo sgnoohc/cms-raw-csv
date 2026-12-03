@@ -74,10 +74,13 @@
 <div class="wrap">
   <h1>Which CSV file covers which part of CMS</h1>
   <p class="lede">Each colour is one of the CSV files that <code>EventCsvDumper</code> writes for an event. Drag to turn the detector
-    and scroll to zoom. Point at a file in the list, or at a piece of the detector, to light it up; click to keep only that file.</p>
+    and scroll to zoom. Point at a file in the list, or at a piece of the detector, to light it up; click to keep only that file. Data switches
+    between the Run 3 detector (2024) and the Run 1 detector (2012).</p>
   <div class="layout">
     <section>
       <div class="toolbar">
+        <div class="ctl"><span>Data</span><div class="seg" data-group="year">
+          <button data-v="2024" aria-pressed="true">2024</button><button data-v="2012">2012</button></div></div>
         <div class="ctl"><span>View</span><div class="seg" data-group="view">
           <button data-v="3d" aria-pressed="true">3D</button><button data-v="side">Side</button><button data-v="end">End-on</button></div></div>
         <div class="ctl"><span>Zoom</span><div class="seg" data-group="zoom">
@@ -96,10 +99,11 @@
       <p class="sub">r = distance from the beam, z = position along it</p>
     </aside>
   </div>
-  <p class="notes">The end-on view shows the half at negative z, cut at z = 0. The pieces are drawn from the channel positions in the files' <code>extent/</code> and <code>inventory/</code> folders
-    (CMSSW 2024 geometry, run 383631). Layer thicknesses, calorimeter depths, the z of the endcap RPC rings and the solenoid are
+  <p class="notes">The end-on view shows the half at negative z, cut at z = 0. The pieces are drawn from the channel positions in the files' <code>extent/</code> and <code>inventory/</code> folders:
+    the CMSSW geometry of 2024 (run 383631) or of 2012 (run 194210). Layer thicknesses, calorimeter depths, the z of the endcap RPC rings and the solenoid are
     approximate. The iron return yoke is left out. Source and instructions:
-    <a href="https://github.com/sgnoohc/cms-raw-csv">github.com/sgnoohc/cms-raw-csv</a>.</p>
+    <a href="https://github.com/sgnoohc/cms-raw-csv">github.com/sgnoohc/cms-raw-csv</a>; for 2012 data, its
+    <a href="https://github.com/sgnoohc/cms-raw-csv/tree/run1"><code>run1</code> branch</a>.</p>
 </div>
 
 <script type="importmap">
@@ -114,7 +118,8 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 // ---- the files: colour = subsystem family (hue) and file within it (lightness)
 const FILES = [
   { id: 'pixel', fam: 'Tracker', names: ['pixel.csv'], color: '#a3ceff',
-    desc: 'Silicon pixels: four barrel layers (BPix) and three disks on each side (FPix).', cov: 'r 2.6–16.6 cm · |z| < 53 cm' },
+    desc: 'Silicon pixels: four barrel layers (BPix) and three disks on each side (FPix).', cov: 'r 2.6–16.6 cm · |z| < 53 cm',
+    y2012: { desc: 'Silicon pixels: three barrel layers (BPix) and two disks on each side (FPix).', cov: 'r 3.7–15.0 cm · |z| < 52 cm' } },
   { id: 'strip', fam: 'Tracker', names: ['strip.csv'], color: '#4087de',
     desc: 'Silicon strips: inner and outer barrel layers (TIB, TOB), inner disks (TID) and endcaps (TEC).', cov: 'r 23–110 cm · |z| < 272 cm' },
   { id: 'ecal_barrel', fam: 'ECAL', names: ['ecal_barrel.csv'], color: '#35c5a1',
@@ -124,27 +129,35 @@ const FILES = [
   { id: 'ecal_preshower', fam: 'ECAL', names: ['ecal_preshower.csv'], color: '#a0e9d1',
     desc: 'Preshower: two planes of silicon strips in front of each ECAL endcap.', cov: '|z| 304 and 309 cm · r 38–128 cm' },
   { id: 'hcal_hbhe', fam: 'HCAL', names: ['hcal_hbhe.csv'], color: '#f9bb51',
-    desc: 'HCAL barrel (HB) and endcaps (HE): brass and plastic scintillator.', cov: 'HB r 181–288 cm · HE from |z| 392 cm' },
+    desc: 'HCAL barrel (HB) and endcaps (HE): brass and plastic scintillator.', cov: 'HB r 181–288 cm · HE from |z| 392 cm',
+    y2012: { desc: 'HCAL barrel (HB) and endcaps (HE): brass and plastic scintillator, read by hybrid photodiodes.' } },
   { id: 'hcal_hf', fam: 'HCAL', names: ['hcal_hf.csv'], color: '#c0571e',
     desc: 'HCAL forward (HF): steel and quartz fibres around the beam pipe.', cov: '|z| 1115–1280 cm · r 12.5–130 cm' },
   { id: 'hcal_ho', fam: 'HCAL', names: ['hcal_ho.csv'], color: '#c18a21',
-    desc: 'HCAL outer (HO): scintillator just outside the solenoid.', cov: 'r 377–413 cm · |z| < 706 cm' },
+    desc: 'HCAL outer (HO): scintillator just outside the solenoid.', cov: 'r 377–413 cm · |z| < 706 cm',
+    y2012: { desc: 'HCAL outer (HO): scintillator just outside the solenoid, read by hybrid photodiodes.' } },
   { id: 'dt', fam: 'Muon system', names: ['dt.csv'], color: '#ba2b2e',
     desc: 'Drift tubes: four barrel stations, MB1–MB4.', cov: 'r 416–735 cm · |z| < 655 cm' },
   { id: 'csc', fam: 'Muon system', names: ['csc_strips.csv', 'csc_wires.csv', 'csc_comparators.csv'], color: '#e373a8',
     desc: 'Cathode strip chambers: four endcap stations, ME1–ME4. All three files read the same chambers: strips, wire groups and comparator hits.',
-    cov: '|z| 582–1044 cm · r 105–690 cm' },
+    cov: '|z| 582–1044 cm · r 105–690 cm',
+    y2012: { desc: 'Cathode strip chambers: four endcap stations, ME1–ME4. All three files read the same chambers. The outer ring of ME4 had only five chambers, on the +z side, and the 48 ME1/1a strips were read out as 16 channels.',
+             cov: '|z| 580–1044 cm · r 109–688 cm' } },
   { id: 'rpc', fam: 'Muon system', names: ['rpc.csv'], color: '#875cc6',
-    desc: 'Resistive plate chambers, beside the drift tubes in the barrel and the CSCs in the endcaps.', cov: 'barrel r 414–705 cm · endcap |z| 695–1066 cm' },
-  { id: 'gem', fam: 'Muon system', names: ['gem.csv'], color: '#d9c6fe',
+    desc: 'Resistive plate chambers, beside the drift tubes in the barrel and the CSCs in the endcaps.', cov: 'barrel r 414–705 cm · endcap |z| 695–1066 cm',
+    y2012: { desc: 'Resistive plate chambers, beside the drift tubes in the barrel and the CSCs in the endcaps (endcap stations RE1–RE3).', cov: 'barrel r 414–705 cm · endcap |z| 695–975 cm' } },
+  { id: 'gem', fam: 'Muon system', names: ['gem.csv'], color: '#d9c6fe', only: '2024',
     desc: 'GEM chambers: GE1/1 in front of ME1/1, GE2/1 in front of ME2/1.', cov: '|z| 565–572 and 794–796 cm · r 130–313 cm' },
   { id: 'fed', fam: 'No position', names: ['fed.csv'], color: null,
     desc: 'Data size of every readout board (FED). It has no position, so it is not drawn.', cov: '' },
 ];
 const SOLENOID = { id: 'solenoid', names: ['no CSV'], color: '#8b96a3', desc: 'Superconducting solenoid, drawn for orientation.', cov: 'r 295–375 cm · |z| < 625 cm' };
 const BYID = Object.fromEntries([...FILES, SOLENOID].map(f => [f.id, f]));
+const info = f => (state.year === '2012' && f.y2012 ? { ...f, ...f.y2012 } : f);  // a file as it was in the chosen year
+const inYear = id => BYID[id] && (!BYID[id].only || BYID[id].only === state.year);
 
-// ---- the pieces: an outline in (r, z), cm, turned about the beam. poly: 12 for the 12-sided barrel muon stations and HO
+// ---- the pieces: an outline in (r, z), cm, turned about the beam. poly: 12 for the 12-sided barrel muon stations and HO;
+// years: drawn only for these years; phi: only this azimuth range, CMS degrees
 const PIECES = [];
 const rect = (r0, r1, z0, z1) => [[r0, z0], [r1, z0], [r1, z1], [r0, z1]];
 const barrel = (r0, r1, zmax) => rect(r0, r1, -zmax, zmax);
@@ -152,8 +165,11 @@ const disk = (r0, r1, zc, half) => rect(r0, r1, zc - half, zc + half);
 const add = (f, label, p, opt = {}) => PIECES.push({ f, label, p, ...opt });
 const pair = (f, label, p, opt = {}) => { add(f, label + ', +z', p, opt); add(f, label + ', −z', p.map(([r, z]) => [r, -z]), opt); };
 
-[[2.6, 3.6], [6.4, 7.4], [10.5, 11.5], [15.6, 16.6]].forEach(([a, b], i) => add('pixel', `BPix layer ${i + 1}`, barrel(a, b, 27)));
-[[29.2, 35.6], [36.7, 43.1], [46.2, 52.6]].forEach(([a, b], i) => pair('pixel', `FPix disk ${i + 1}`, disk(4.5, 16.2, (a + b) / 2, 1.5)));
+const Y24 = { years: ['2024'] }, Y12 = { years: ['2012'] };
+[[2.6, 3.6], [6.4, 7.4], [10.5, 11.5], [15.6, 16.6]].forEach(([a, b], i) => add('pixel', `BPix layer ${i + 1}`, barrel(a, b, 27), Y24));
+[[29.2, 35.6], [36.7, 43.1], [46.2, 52.6]].forEach(([a, b], i) => pair('pixel', `FPix disk ${i + 1}`, disk(4.5, 16.2, (a + b) / 2, 1.5), Y24));
+[[3.7, 5.1], [6.6, 8.0], [9.5, 10.9]].forEach(([a, b], i) => add('pixel', `BPix layer ${i + 1}`, barrel(a, b, 27), Y12));
+[[32.7, 38.5], [45.7, 51.5]].forEach(([a, b], i) => pair('pixel', `FPix disk ${i + 1}`, disk(5.5, 15.0, (a + b) / 2, 1.5), Y12));
 [25.7, 35.4, 42.1, 49.9].forEach((r, i) => add('strip', `TIB layer ${i + 1}`, barrel(r - 1.5, r + 1.5, 67.3)));
 [60.9, 69.2, 78.0, 86.9, 96.6, 108.0].forEach((r, i) => add('strip', `TOB layer ${i + 1}`, barrel(r - 1.5, r + 1.5, 108.9)));
 [[74.3, 84.9], [87.2, 97.8], [100.1, 110.7]].forEach(([a, b], i) => pair('strip', `TID disk ${i + 1}`, disk(22.7, 50.8, (a + b) / 2, 2.5)));
@@ -173,28 +189,36 @@ add('solenoid', 'Solenoid', barrel(295, 375, 625));
   .forEach(([l, a, b]) => add('rpc', l, barrel(a, b, 655), { poly: 12 }));
 [['ME1/1', 105, 259, 582, 622], ['ME1/2', 281, 458, 679, 719], ['ME1/3', 514, 674, 689, 702], ['ME2/1', 147, 339, 810, 847.5],
  ['ME2/2', 364, 690, 810, 847.5], ['ME3/1', 167, 339, 916.5, 954], ['ME3/2', 365, 690, 916.5, 954], ['ME4/1', 187, 343, 1006.5, 1044],
- ['ME4/2', 364, 690, 1006.5, 1044]].forEach(([l, r0, r1, z0, z1]) => pair('csc', l, rect(r0, r1, z0, z1)));
+].forEach(([l, r0, r1, z0, z1]) => pair('csc', l, rect(r0, r1, z0, z1)));
+pair('csc', 'ME4/2', rect(364, 690, 1006.5, 1044), Y24);
+add('csc', 'ME4/2: the five chambers of 2012 (9–13), +z', rect(364, 690, 1006.5, 1044), { ...Y12, phi: [74, 126] });
 [['RE1/2', 308, 446, 721, 726], ['RE1/3', 527, 674, 715, 720], ['RE2/2', 322, 478, 788.8, 793.2], ['RE2/3', 493, 680, 788.8, 793.2],
- ['RE3/2', 322, 509, 970.8, 975.2], ['RE3/3', 495, 706, 970.8, 975.2], ['RE4/2', 322, 508, 1061.8, 1066.2], ['RE4/3', 493, 680, 1061.8, 1066.2]]
-  .forEach(([l, r0, r1, z0, z1]) => pair('rpc', l, rect(r0, r1, z0, z1)));
-[['GE1/1', 130, 252, 565.4, 571.8], ['GE2/1', 144, 313, 793.6, 796.1]].forEach(([l, r0, r1, z0, z1]) => pair('gem', l, rect(r0, r1, z0, z1)));
+ ['RE3/2', 322, 509, 970.8, 975.2], ['RE3/3', 495, 706, 970.8, 975.2]].forEach(([l, r0, r1, z0, z1]) => pair('rpc', l, rect(r0, r1, z0, z1)));
+[['RE4/2', 322, 508, 1061.8, 1066.2], ['RE4/3', 493, 680, 1061.8, 1066.2]].forEach(([l, r0, r1, z0, z1]) => pair('rpc', l, rect(r0, r1, z0, z1), Y24));
+[['GE1/1', 130, 252, 565.4, 571.8], ['GE2/1', 144, 313, 793.6, 796.1]].forEach(([l, r0, r1, z0, z1]) => pair('gem', l, rect(r0, r1, z0, z1), Y24));
 
 // ---- legend
 const legend = document.getElementById('legend');
-const rows = {};
-let fam = null;
-for (const f of FILES) {
-  if (f.fam !== fam) {
-    fam = f.fam;
-    legend.insertAdjacentHTML('beforeend', `<div class="fam">${fam}</div>`);
+let rows = {};
+function renderLegend() {
+  legend.querySelectorAll('.fam, .row').forEach(el => el.remove());
+  rows = {};
+  let fam = null;
+  for (const f0 of FILES) {
+    if (!inYear(f0.id)) continue;
+    const f = info(f0);
+    if (f.fam !== fam) {
+      fam = f.fam;
+      legend.insertAdjacentHTML('beforeend', `<div class="fam">${fam}</div>`);
+    }
+    const el = document.createElement(f.color ? 'button' : 'div');
+    el.className = 'row';
+    if (f.color) { el.type = 'button'; el.setAttribute('aria-pressed', 'false'); el.dataset.file = f.id; }
+    el.innerHTML = `<span class="sw${f.color ? '' : ' none'}" style="--c:${f.color || 'transparent'}"></span>
+      <span><code>${f.names.join(', ')}</code><span class="desc">${f.desc}</span>${f.cov ? `<span class="cov">${f.cov}</span>` : ''}</span>`;
+    legend.appendChild(el);
+    rows[f.id] = el;
   }
-  const el = document.createElement(f.color ? 'button' : 'div');
-  el.className = 'row';
-  if (f.color) { el.type = 'button'; el.setAttribute('aria-pressed', 'false'); el.dataset.file = f.id; }
-  el.innerHTML = `<span class="sw${f.color ? '' : ' none'}" style="--c:${f.color || 'transparent'}"></span>
-    <span><code>${f.names.join(', ')}</code><span class="desc">${f.desc}</span>${f.cov ? `<span class="cov">${f.cov}</span>` : ''}</span>`;
-  legend.appendChild(el);
-  rows[f.id] = el;
 }
 
 // ---- scene
@@ -266,6 +290,17 @@ function clipBelow(p) {
   }
   return out.length >= 3 ? out : null;
 }
+// the azimuth spans (lathe angle, length) to draw of a piece: the cut's, or where it overlaps the piece's own range.
+// The lathe angle is the CMS azimuth minus 180 degrees
+function spans(pc, start, len) {
+  if (!pc.phi) return [[start, len]];
+  const a = (pc.phi[0] - 180) * Math.PI / 180, w = (pc.phi[1] - pc.phi[0]) * Math.PI / 180, out = [];
+  for (const k of [-1, 0, 1, 2]) {
+    const s0 = Math.max(start, a + 2 * Math.PI * k), s1 = Math.min(start + len, a + w + 2 * Math.PI * k);
+    if (s1 > s0 + 1e-6) out.push([s0, s1 - s0]);
+  }
+  return out;
+}
 let pickable = [];
 function build(cut) {
   det.traverse(o => o.geometry && o.geometry.dispose());
@@ -273,35 +308,40 @@ function build(cut) {
   pickable = [];
   const [start, len] = CUTS[cut];
   for (const pc of PIECES) {
+    if (pc.years && !pc.years.includes(state.year)) continue;
     const prof = state.view === 'end' ? clipBelow(pc.p) : pc.p;
     if (!prof) continue;
     const pts = prof.map(([r, z]) => new THREE.Vector2(r / 100, z / 100));
     const m = mats[pc.f];
-    const g = new THREE.LatheGeometry([...pts, pts[0]], Math.max(2, Math.round(96 * len / (2 * Math.PI))), start, len);
-    if (pc.poly) {  // a regular polygon whose flat faces sit at r, one per CMS sector (a face at the top, as in CMS)
-      const a = 2 * Math.PI / pc.poly, pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), z = pos.getZ(i), phi = Math.atan2(x, z), f = 1 / Math.cos(phi - Math.round(phi / a) * a);
-        pos.setX(i, x * f);
-        pos.setZ(i, z * f);
+    for (const [s, l] of spans(pc, start, len)) addPiece(pc, pts, m, s, l);
+  }
+}
+// one piece over one azimuth span: the turned outline, its edges, and the end faces when it is not a full turn
+function addPiece(pc, pts, m, start, len) {
+  const g = new THREE.LatheGeometry([...pts, pts[0]], Math.max(2, Math.round(96 * len / (2 * Math.PI))), start, len);
+  if (pc.poly) {  // a regular polygon whose flat faces sit at r, one per CMS sector (a face at the top, as in CMS)
+    const a = 2 * Math.PI / pc.poly, pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = pos.getZ(i), phi = Math.atan2(x, z), f = 1 / Math.cos(phi - Math.round(phi / a) * a);
+      pos.setX(i, x * f);
+      pos.setZ(i, z * f);
+    }
+  }
+  const parts = [new THREE.Mesh(g, m.face), new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), m.edge)];
+  if (len < 2 * Math.PI - 1e-6) {
+    for (const phi of [start, start + len]) {  // the cross-section where the detector is cut open, or the piece ends
+      const cg = new THREE.ShapeGeometry(new THREE.Shape(pts));
+      for (const o of [new THREE.Mesh(cg, m.cap), new THREE.LineSegments(new THREE.EdgesGeometry(cg), m.edge)]) {
+        o.rotation.y = phi - Math.PI / 2;
+        parts.push(o);
       }
     }
-    const parts = [new THREE.Mesh(g, m.face), new THREE.LineSegments(new THREE.EdgesGeometry(g, 25), m.edge)];
-    if (len < 2 * Math.PI - 1e-6) {
-      for (const phi of [start, start + len]) {  // the cross-section where the detector is cut open
-        const cg = new THREE.ShapeGeometry(new THREE.Shape(pts));
-        for (const o of [new THREE.Mesh(cg, m.cap), new THREE.LineSegments(new THREE.EdgesGeometry(cg), m.edge)]) {
-          o.rotation.y = phi - Math.PI / 2;
-          parts.push(o);
-        }
-      }
-    }
-    for (const o of parts) {
-      o.userData = pc;
-      o.visible = pc.f !== 'solenoid' || showSolenoid;
-      det.add(o);
-      if (o.isMesh) pickable.push(o);
-    }
+  }
+  for (const o of parts) {
+    o.userData = pc;
+    o.visible = pc.f !== 'solenoid' || showSolenoid;
+    det.add(o);
+    if (o.isMesh) pickable.push(o);
   }
 }
 
@@ -361,7 +401,7 @@ function updateTip() {
   if (!pointer || !moved || anim) return;
   moved = false;
   const pc = pick(pointer[0], pointer[1]);
-  const f = pc && BYID[pc.f];
+  const f = pc && info(BYID[pc.f]);
   const want = f && f.id !== 'solenoid' ? f.id : null;
   if (want !== sceneHover) { sceneHover = want; applyFocus(); }
   if (!f) { tip.style.opacity = 0; return; }
@@ -377,7 +417,7 @@ const VIEWS = { '3d': new THREE.Vector3(-0.4, 0.42, 0.81).normalize(), side: new
 const VIEW_CUT = { '3d': 'quarter', side: 'half', end: 'closed' };
 const VIEW_DIST = { '3d': 1.3, side: 1, end: 1 };  // the slanted view needs more room to fit the detector
 const ZOOMS = { all: 31, calo: 14, tracker: 5.8, pixel: 1.3 };
-const state = { view: '3d', zoom: 'all', cut: 'quarter' };
+const state = { year: '2024', view: '3d', zoom: 'all', cut: 'quarter' };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let anim = null;
 function goTo(instant) {
@@ -405,6 +445,13 @@ document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e
   const group = seg.dataset.group, v = b.dataset.v;
   state[group] = v;
   setPressed(group, v);
+  if (group === 'year') {
+    if (pinned && !inYear(pinned)) pinned = null;
+    renderLegend();
+    build(state.cut);
+    applyFocus();
+    return;
+  }
   if (group === 'view') { state.cut = VIEW_CUT[v]; setPressed('cut', state.cut); build(state.cut); }
   if (group === 'cut') build(v); else goTo(false);
 }));
@@ -422,13 +469,15 @@ function resize() {
 }
 new ResizeObserver(resize).observe(view);
 resize();
-// a link can open a given view: #view=side&zoom=calo&cut=half&file=csc
+// a link can open a given view: #year=2012&view=side&zoom=calo&cut=half&file=csc
 const hp = new URLSearchParams(location.hash.slice(1));
+if (hp.get('year') === '2012') state.year = '2012';
 if (VIEWS[hp.get('view')]) state.view = hp.get('view'), state.cut = VIEW_CUT[state.view];
 if (ZOOMS[hp.get('zoom')]) state.zoom = hp.get('zoom');
 if (CUTS[hp.get('cut')]) state.cut = hp.get('cut');
-if (mats[hp.get('file')] && hp.get('file') !== 'solenoid') pinned = hp.get('file');
-for (const g of ['view', 'zoom', 'cut']) setPressed(g, state[g]);
+if (mats[hp.get('file')] && hp.get('file') !== 'solenoid' && inYear(hp.get('file'))) pinned = hp.get('file');
+for (const g of ['year', 'view', 'zoom', 'cut']) setPressed(g, state[g]);
+renderLegend();
 build(state.cut);
 applyFocus();
 goTo(true);
