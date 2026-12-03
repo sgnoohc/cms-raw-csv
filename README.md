@@ -25,15 +25,16 @@ runs in an SLC6 container. Tested on 2012 DoubleMuParked data.
 #    anything else, e.g. where RAW.root is.
 /cvmfs/cms.cern.ch/common/cmssw-el6
 
-# 1. A CMSSW release area
+# 1. A CMSSW release area, and this package (the run1 branch). Clone before cmsenv: CMSSW_5_3's own SSL libraries
+#    are too old for GitHub.
 source /cvmfs/cms.cern.ch/cmsset_default.sh
 export SCRAM_ARCH=slc6_amd64_gcc472
 cmsrel CMSSW_5_3_32
 cd CMSSW_5_3_32/src
-cmsenv
-
-# 2. This package (the run1 branch), built (a minute or two)
 git clone -b run1 https://github.com/sgnoohc/cms-raw-csv.git RawViz/EventCsv
+
+# 2. Build (a minute or two)
+cmsenv
 scram b -j 4
 
 # 3. Dump the first event of RAW.root, from the directory RAW.root is in
